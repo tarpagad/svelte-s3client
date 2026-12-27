@@ -9,6 +9,7 @@
 		Info,
 		Lock,
 		MoreVertical,
+		RefreshCw,
 		Trash2,
 	} from "@lucide/svelte";
 	import { toast } from "svelte-sonner";
@@ -28,6 +29,7 @@
 		bucketName,
 		connectionType,
 		publicUrl,
+		canPurgeCache = false,
 		object,
 		onRefresh,
 		onDelete,
@@ -38,6 +40,7 @@
 		bucketName: string;
 		connectionType: BucketConnectionType;
 		publicUrl?: string | null;
+		canPurgeCache?: boolean;
 		object: S3ObjectInfo;
 		onRefresh: () => void;
 		onDelete: (key: string) => void;
@@ -129,6 +132,22 @@
 			onRefresh();
 		} else {
 			toast.error(result.error || "Failed to remove public access");
+		}
+	}
+
+	async function handlePurgeCache() {
+		isOpen = false;
+		try {
+			await callS3("purgeR2Cache", {
+				connectionId,
+				bucket: bucketName,
+				key: object.key,
+			});
+			toast.success("Cache cleaned from R2");
+		} catch (error: unknown) {
+			toast.error(
+				error instanceof Error ? error.message : "Failed to clean cache from R2",
+			);
 		}
 	}
 
@@ -276,6 +295,17 @@
 				</button>
 			{/if}
 
+			{#if canPurgeCache && object.type === "file"}
+				<button
+					type="button"
+					onclick={handlePurgeCache}
+					class="w-full flex items-center gap-2 px-4 py-2 text-sm hover:bg-accent text-left transition-colors"
+				>
+					<RefreshCw size={14} class="text-muted-foreground" />
+					Clean cache from R2
+				</button>
+			{/if}
+
 			<div class="h-px bg-border/40 my-1"></div>
 
 			<button
@@ -339,6 +369,7 @@
 			{bucketName}
 			{connectionType}
 			{publicUrl}
+			{canPurgeCache}
 			{object}
 			onRefresh={onRefresh}
 			onClose={() => (showDetails = false)}

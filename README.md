@@ -21,6 +21,8 @@ visitor's connections live only in their own browser.
 - Create folders, rename objects, bulk delete (with a dry-run object count
   before anything is removed)
 - Toggle public access and copy the public URL for an object
+- Purge a file's cached public URL from Cloudflare's edge cache (R2 custom
+  domains with a zone ID and API token configured on the connection)
 - In-browser preview modal for images, PDFs, and text/code files
 
 **Transfer**

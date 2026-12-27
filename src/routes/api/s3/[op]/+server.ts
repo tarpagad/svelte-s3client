@@ -133,6 +133,15 @@ case "moveObjects":
 						str(body, "key"),
 					),
 				);
+			case "purgeR2Cache":
+				return json(
+					await s3.purgeR2Cache(
+						ctx,
+						str(body, "connectionId"),
+						str(body, "bucket"),
+						str(body, "key"),
+					),
+				);
 			case "trashObjects":
 				return json(
 					await s3.trashObjects(ctx, str(body, "connectionId"), str(body, "bucket"), {

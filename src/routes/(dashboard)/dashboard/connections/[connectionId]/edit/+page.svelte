@@ -94,6 +94,34 @@
 					domain.
 				</p>
 			</div>
+			{#if isR2}
+				<div class="space-y-2">
+					<Label for="cfZoneId">Cloudflare Zone ID (optional)</Label>
+					<Input
+						id="cfZoneId"
+						name="cfZoneId"
+						defaultValue={data.connection.cfZoneId ?? ""}
+						placeholder="32-character zone ID"
+						autocomplete="off"
+					/>
+					<p class="text-xs text-muted-foreground">
+						Zone of the custom domain attached to your R2 bucket. Enables the "Clean cache from
+						R2" action for files (r2.dev is not cached).
+					</p>
+				</div>
+				<div class="space-y-2">
+					<Label for="cfApiToken">Cloudflare API Token (optional)</Label>
+					<Input
+						id="cfApiToken"
+						name="cfApiToken"
+						type="password"
+						placeholder={data.connection.hasCfApiToken
+							? "Saved — leave blank to keep current"
+							: "Token with Zone → Cache Purge permission"}
+						autocomplete="off"
+					/>
+				</div>
+			{/if}
 			{#if form?.error}
 				<p class="text-sm text-destructive">{form.error}</p>
 			{/if}

@@ -41,11 +41,14 @@ export interface ConnectionInfo {
 	endpoint: string | null;
 	bucket: string | null;
 	publicUrl: string | null;
+	cfZoneId: string | null;
+	hasCfApiToken: boolean;
 }
 
 export interface DecryptedConnection extends ConnectionInfo {
 	accessKeyId: string;
 	secretAccessKey: string;
+	cfApiToken: string | null;
 }
 
 export const createConnectionSchema = z.object({
@@ -57,6 +60,8 @@ export const createConnectionSchema = z.object({
 	endpoint: z.string().optional(),
 	bucket: z.string().optional(),
 	publicUrl: z.string().optional(),
+	cfZoneId: z.string().optional(),
+	cfApiToken: z.string().optional(),
 });
 
 export type CreateConnectionInput = z.infer<typeof createConnectionSchema>;
@@ -69,6 +74,8 @@ export const updateConnectionSchema = z.object({
 	endpoint: z.string().optional(),
 	bucket: z.string().optional(),
 	publicUrl: z.string().optional(),
+	cfZoneId: z.string().optional(),
+	cfApiToken: z.string().optional(),
 });
 
 export type UpdateConnectionInput = z.infer<typeof updateConnectionSchema>;

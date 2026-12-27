@@ -30,6 +30,8 @@ export interface StoredConnection {
 	endpoint: string | null;
 	bucket: string | null;
 	publicUrl: string | null;
+	cfZoneId: string | null;
+	encryptedCfApiToken: string | null;
 }
 
 function baseCookieOptions() {
@@ -184,12 +186,27 @@ export async function writeConnections(
 					continue;
 				}
 				const inner = await decrypt(conn.encryptedCredentials, legacyKey);
+
+				let encryptedCfApiToken = conn.encryptedCfApiToken ?? null;
+				if (encryptedCfApiToken) {
+					const underWriteKey = await decrypt(encryptedCfApiToken, key, {
+						quiet: true,
+					});
+					if (underWriteKey === null) {
+						const token = await decrypt(encryptedCfApiToken, legacyKey);
+						if (token !== null) {
+							encryptedCfApiToken = await encrypt(token, key);
+						}
+					}
+				}
+
 				migrated.push({
 					...conn,
 					encryptedCredentials:
 						inner !== null
 							? await encrypt(inner, key)
 							: conn.encryptedCredentials,
+					encryptedCfApiToken,
 				});
 			}
 			connections = migrated;
@@ -223,6 +240,8 @@ function toConnectionInfo(c: StoredConnection): ConnectionInfo {
 		endpoint: c.endpoint,
 		bucket: c.bucket,
 		publicUrl: c.publicUrl,
+		cfZoneId: c.cfZoneId ?? null,
+		hasCfApiToken: !!c.encryptedCfApiToken,
 	};
 }
 
@@ -243,6 +262,10 @@ export async function addConnection(
 		secretAccessKey: result.data.secretAccessKey,
 	});
 	const encryptedCredentials = await encrypt(credsJson, key);
+	const cfApiToken = result.data.cfApiToken?.trim();
+	const encryptedCfApiToken = cfApiToken
+		? await encrypt(cfApiToken, key)
+		: null;
 
 	const stored: StoredConnection = {
 		id: crypto.randomUUID(),
@@ -253,6 +276,8 @@ export async function addConnection(
 		endpoint: result.data.endpoint || null,
 		bucket: result.data.bucket || null,
 		publicUrl: result.data.publicUrl || null,
+		cfZoneId: result.data.cfZoneId?.trim() || null,
+		encryptedCfApiToken,
 	};
 
 	const connections = await readConnections(ctx);
@@ -288,12 +313,18 @@ export async function getDecryptedConnection(
 
 	const key = await resolveEncryptionKey(ctx);
 	const decrypted = await decrypt(stored.encryptedCredentials, key);
-	if (!decrypted) return null;
+	if (!decrypted) {
+		return null;
+	}
 
 	const creds = JSON.parse(decrypted) as {
 		accessKeyId: string;
 		secretAccessKey: string;
 	};
+
+	const cfApiToken = stored.encryptedCfApiToken
+		? await decrypt(stored.encryptedCfApiToken, key)
+		: null;
 
 	return {
 		id: stored.id,
@@ -303,8 +334,11 @@ export async function getDecryptedConnection(
 		endpoint: stored.endpoint,
 		bucket: stored.bucket,
 		publicUrl: stored.publicUrl,
+		cfZoneId: stored.cfZoneId ?? null,
+		hasCfApiToken: !!stored.encryptedCfApiToken,
 		accessKeyId: creds.accessKeyId,
 		secretAccessKey: creds.secretAccessKey,
+		cfApiToken,
 	};
 }
 
@@ -340,6 +374,17 @@ export async function updateConnection(
 		encryptedCredentials = await encrypt(credsJson, key);
 	}
 
+	const newCfApiToken = result.data.cfApiToken?.trim();
+	let encryptedCfApiToken = existing.encryptedCfApiToken ?? null;
+	if (newCfApiToken) {
+		encryptedCfApiToken = await encrypt(newCfApiToken, key);
+	}
+
+	const cfZoneId =
+		result.data.cfZoneId !== undefined
+			? result.data.cfZoneId.trim() || null
+			: existing.cfZoneId ?? null;
+
 	connections[index] = {
 		...existing,
 		name: result.data.name,
@@ -348,6 +393,8 @@ export async function updateConnection(
 		endpoint: result.data.endpoint || null,
 		bucket: result.data.bucket || null,
 		publicUrl: result.data.publicUrl ?? existing.publicUrl,
+		cfZoneId,
+		encryptedCfApiToken,
 	};
 
 	await writeConnections(ctx, connections);

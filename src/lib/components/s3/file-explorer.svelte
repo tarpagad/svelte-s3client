@@ -61,6 +61,7 @@
 		bucketName,
 		connectionType,
 		publicUrl,
+		canPurgeCache = false,
 		initialObjects,
 		initialNextToken,
 		initialPrefs,
@@ -69,6 +70,7 @@
 		bucketName: string;
 		connectionType: BucketConnectionType;
 		publicUrl?: string | null;
+		canPurgeCache?: boolean;
 		initialObjects: S3ObjectInfo[];
 		initialNextToken?: string;
 		initialPrefs: UserPrefs;
@@ -335,6 +337,12 @@
 					label: "Details",
 					onSelect: () => (detailsObject = single),
 				});
+				if (canPurgeCache) {
+					menu.push({
+						label: "Clean cache from R2",
+						onSelect: () => handlePurgeCache(single),
+					});
+				}
 			}
 		} else if (sel.length > 1) {
 			menu.push({
@@ -369,6 +377,21 @@
 
 	function handleBulkDelete() {
 		showBulkDelete = true;
+	}
+
+	async function handlePurgeCache(obj: S3ObjectInfo) {
+		try {
+			await callS3("purgeR2Cache", {
+				connectionId,
+				bucket: bucketName,
+				key: obj.key,
+			});
+			toast.success("Cache cleaned from R2");
+		} catch (error: unknown) {
+			toast.error(
+				error instanceof Error ? error.message : "Failed to clean cache from R2",
+			);
+		}
 	}
 
 	async function handleBulkMakePublic() {
@@ -1256,6 +1279,7 @@
 										<ObjectActions
 											{connectionType}
 											{publicUrl}
+											{canPurgeCache}
 											{connectionId}
 											{bucketName}
 											object={obj}
@@ -1374,6 +1398,7 @@
 										{bucketName}
 										{connectionType}
 										{publicUrl}
+										{canPurgeCache}
 										object={obj}
 										currentPrefix={prefix}
 										onRefresh={() => fetchObjects(prefix)}
@@ -1571,6 +1596,7 @@
 			{bucketName}
 			{connectionType}
 			{publicUrl}
+			{canPurgeCache}
 			object={detailsObject}
 			onRefresh={() => fetchObjects(prefix)}
 			onClose={() => (detailsObject = null)}

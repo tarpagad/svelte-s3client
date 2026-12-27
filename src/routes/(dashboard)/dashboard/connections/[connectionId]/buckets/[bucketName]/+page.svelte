@@ -2,8 +2,11 @@
 	import { ArrowLeft } from "@lucide/svelte";
 	import FileExplorer from "$lib/components/s3/file-explorer.svelte";
 	import Button from "$lib/components/ui/button.svelte";
+	import { canPurgeR2Cache } from "$lib/r2-cache";
 
 	let { data } = $props();
+
+	const canPurgeCache = $derived(canPurgeR2Cache(data.connection));
 </script>
 
 <div class="space-y-6">
@@ -28,6 +31,7 @@
 		bucketName={data.bucketName}
 		connectionType={data.connection.type}
 		publicUrl={data.connection.publicUrl}
+		{canPurgeCache}
 		initialObjects={data.initialObjects}
 		initialNextToken={data.initialNextToken}
 		initialPrefs={data.prefs}

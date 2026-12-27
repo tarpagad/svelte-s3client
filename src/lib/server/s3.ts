@@ -30,6 +30,11 @@ import {
 	destKeyForPrefix,
 	isInsidePrefix,
 } from "$lib/move-path";
+import {
+	buildR2CachePurgeEndpoint,
+	isR2DevPublicUrl,
+} from "$lib/r2-cache";
+import { getPublicObjectUrl } from "$lib/utils";
 import type {
 	BucketInfo,
 	ListObjectsResponse,
@@ -1015,6 +1020,104 @@ export async function makePrivate(
 	} catch (error: unknown) {
 		console.error("Failed to make object private:", error);
 		return { error: clientMessage(error, "Failed to remove public access") };
+	}
+}
+
+/**
+ * Purge one object's cached public URL from Cloudflare's edge cache. R2
+ * buckets are only cached when exposed through a custom domain in a
+ * Cloudflare zone, so the connection needs that zone ID and an API token
+ * with the Zone → Cache Purge permission.
+ */
+export async function purgeR2Cache(
+	ctx: ServerContext,
+	connectionId: string,
+	bucket: string,
+	key: string,
+) {
+	try {
+		const connection = await getDecryptedConnection(ctx, connectionId);
+		if (!connection) {
+			throw new AppError("Connection not found");
+		}
+		if (connection.type !== "r2") {
+			throw new AppError(
+				"Cache purge is only available for Cloudflare R2 connections",
+			);
+		}
+		if (!key || key.endsWith("/")) {
+			throw new AppError("Only files can have their cache purged");
+		}
+		if (!connection.publicUrl) {
+			throw new AppError(
+				"Set a Public URL (custom domain) on this connection to purge cache",
+			);
+		}
+		if (isR2DevPublicUrl(connection.publicUrl)) {
+			throw new AppError(
+				"The r2.dev development domain is not cached. Attach a custom domain to the bucket and set it as the Public URL to purge cache.",
+			);
+		}
+		if (!connection.cfZoneId || !connection.cfApiToken) {
+			throw new AppError(
+				"Add a Cloudflare Zone ID and API Token in the connection settings to purge cache",
+			);
+		}
+
+		const url = getPublicObjectUrl(bucket, key, connection.publicUrl);
+		const response = await fetch(
+			buildR2CachePurgeEndpoint(connection.cfZoneId),
+			{
+				method: "POST",
+				headers: {
+					Authorization: `Bearer ${connection.cfApiToken}`,
+					"Content-Type": "application/json",
+				},
+				body: JSON.stringify({ files: [url] }),
+			},
+		);
+
+		const payload = (await response.json().catch(() => null)) as {
+			success?: boolean;
+			errors?: { code?: number; message?: string }[];
+		} | null;
+
+		if (!response.ok || !payload?.success) {
+			console.error(
+				"Cloudflare cache purge failed:",
+				response.status,
+				payload?.errors ?? payload,
+			);
+			if (response.status === 401 || response.status === 403) {
+				return {
+					error:
+						"Cloudflare rejected the API token. Check it has the Zone → Cache Purge permission.",
+				};
+			}
+			if (response.status === 404) {
+				return {
+					error:
+						"Cloudflare zone not found. Check the Zone ID on this connection.",
+				};
+			}
+			if (response.status === 400) {
+				return {
+					error:
+						"Cloudflare rejected the purge request. Check that the Public URL belongs to the configured zone.",
+				};
+			}
+			if (response.status === 429) {
+				return {
+					error: "Cloudflare rate-limited the purge request. Try again shortly.",
+				};
+			}
+			return { error: "Failed to purge cache from Cloudflare" };
+		}
+
+		return { success: true, url };
+	} catch (error: unknown) {
+		console.error("Failed to purge R2 cache:", error);
+		return { error: clientMessage(error, "Failed to purge cache") };
 	}
 }
 

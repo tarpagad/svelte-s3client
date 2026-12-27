@@ -166,9 +166,22 @@ export async function changeEncryptionKey(
 				error: `Failed to decrypt credentials for connection "${conn.name}". Key change aborted; nothing was modified.`,
 			};
 		}
+
+		let encryptedCfApiToken = conn.encryptedCfApiToken ?? null;
+		if (encryptedCfApiToken) {
+			const token = await decrypt(encryptedCfApiToken, oldKey);
+			if (token === null) {
+				return {
+					error: `Failed to decrypt cache purge token for connection "${conn.name}". Key change aborted; nothing was modified.`,
+				};
+			}
+			encryptedCfApiToken = await encrypt(token, newKey);
+		}
+
 		migrated.push({
 			...conn,
 			encryptedCredentials: await encrypt(inner, newKey),
+			encryptedCfApiToken,
 		});
 	}
 

@@ -1,6 +1,12 @@
 <script lang="ts">
 	import { fade, fly } from "svelte/transition";
-	import { Download, Link as LinkIcon, Loader2, Lock } from "@lucide/svelte";
+	import {
+		Download,
+		Link as LinkIcon,
+		Loader2,
+		Lock,
+		RefreshCw,
+	} from "@lucide/svelte";
 	import { toast } from "svelte-sonner";
 	import { callS3 } from "$lib/api";
 	import Button from "$lib/components/ui/button.svelte";
@@ -12,6 +18,7 @@
 		bucketName,
 		connectionType,
 		publicUrl,
+		canPurgeCache = false,
 		object,
 		onRefresh,
 		onClose,
@@ -20,6 +27,7 @@
 		bucketName: string;
 		connectionType: BucketConnectionType;
 		publicUrl?: string | null;
+		canPurgeCache?: boolean;
 		object: S3ObjectInfo;
 		onRefresh: () => void;
 		onClose: () => void;
@@ -104,6 +112,21 @@
 			onClose();
 		} else {
 			toast.error(r.error || "Failed to update access");
+		}
+	}
+
+	async function handlePurgeCache() {
+		try {
+			await callS3("purgeR2Cache", {
+				connectionId,
+				bucket: bucketName,
+				key: object.key,
+			});
+			toast.success("Cache cleaned from R2");
+		} catch (error: unknown) {
+			toast.error(
+				error instanceof Error ? error.message : "Failed to clean cache from R2",
+			);
 		}
 	}
 </script>
@@ -216,6 +239,17 @@
 					}}
 				>
 					<LinkIcon size={14} /> Copy public URL
+				</Button>
+			{/if}
+			{#if canPurgeCache && object.type === "file"}
+				<Button
+					variant="outline"
+					size="sm"
+					class="w-full justify-start gap-2"
+					type="button"
+					onclick={handlePurgeCache}
+				>
+					<RefreshCw size={14} /> Clean cache from R2
 				</Button>
 			{/if}
 		</div>

@@ -27,6 +27,8 @@ export const actions = {
 			endpoint: String(form.get("endpoint") ?? "") || undefined,
 			bucket: String(form.get("bucket") ?? "") || undefined,
 			publicUrl: String(form.get("publicUrl") ?? "") || undefined,
+			cfZoneId: String(form.get("cfZoneId") ?? "").trim(),
+			cfApiToken: String(form.get("cfApiToken") ?? "").trim() || undefined,
 			...(accessKeyId ? { accessKeyId } : {}),
 			...(secretAccessKey ? { secretAccessKey } : {}),
 		};
